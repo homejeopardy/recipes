@@ -1,0 +1,8 @@
+project_id = "recipe-site"
+[functions.import-recipe]
+# The function checks the member's session itself.
+verify_jwt = false
+
+[auth]
+site_url = "https://homejeopardy.github.io/recipes/"
+additional_redirect_urls = ["https://homejeopardy.github.io/recipes/"]

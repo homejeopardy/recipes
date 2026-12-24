@@ -1,0 +1,1 @@
+{"version":"0.0.1","configurations":[{"name":"recipes","runtimeExecutable":"python3","runtimeArgs":["-m","http.server","4173","-d","site"],"port":4173}]}

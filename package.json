@@ -1,0 +1,1 @@
+{"name":"recipe-site","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.js","dev":"python3 -m http.server 4173 -d site"},"devDependencies":{"@electric-sql/pglite":"^0.6.4","@fontsource/atkinson-hyperlegible":"^5.3.1","@fontsource/caprasimo":"^5.3.1","@supabase/supabase-js":"^2.121.0"}}
