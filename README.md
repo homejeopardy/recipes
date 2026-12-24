@@ -14,4 +14,11 @@ A shared cookbook: a static site in `site/`, with Supabase for accounts, recipes
 5. The database creates one owner invite. Read it in the SQL editor with `select token from invites where role = 'owner'`, then open `<site>/#/join/<token>`.
 
 Anyone can read recipes. Only invited members can add, edit, or see notes and history.
-Supabase's built-in email only reaches your own team, so either set up SMTP or turn off email confirmation. Invites, not email addresses, decide who gets in.
+Invites decide who gets in. Email confirmation is off (`[auth.email]` in `supabase/config.toml`), and password reset emails only reach your own Supabase team until you set up SMTP.
+
+## Google sign-in
+1. In Google Cloud, create an OAuth client of type "Web application" with the redirect address `https://<ref>.supabase.co/auth/v1/callback`.
+2. In Supabase, open Authentication > Sign In / Providers > Google, paste the client ID and secret, and switch it on. Never put the secret in this repository.
+3. Switch off the Email provider there too. With email confirmation off, someone could otherwise register another person's address with a password first, and share the account when that person arrives through Google.
+
+The site shows only the methods that are switched on, so nothing needs republishing.

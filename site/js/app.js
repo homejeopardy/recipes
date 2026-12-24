@@ -155,17 +155,20 @@ function edit(r) {
 const page = (t, ...kids) => { document.title = `${t} · ${SITE_NAME}`; main.replaceChildren(h('div', { class: 'wrap page narrow' }, h('h1', {}, t), ...kids)); };
 const field = (id, label, props) => [h('label', { htmlFor: id }, label), h('input', { id, required: true, ...props })];
 async function reload(to) { await store.load(); chrome(); go(to); }
+const googleButton = () => state.methods.google && h('button', { class: 'line', onclick: guard(() => store.google()) }, 'Continue with Google');
 function signIn() {
-  page('Sign in', h('form', { onsubmit: guard(async () => { await store.signIn($('email').value, $('pw').value); const j = mem.get('invite'); await reload(j ? `#/join/${j}` : '#/'); }) }, field('email', 'Email', { type: 'email', autocomplete: 'username' }), field('pw', 'Password', { type: 'password', autocomplete: 'current-password' }), h('button', { class: 'btn', type: 'submit' }, 'Sign in')),
-    h('button', { class: 'quiet', onclick: guard(async () => { if (!$('email').value) throw new Error('Type your email first.'); await store.forgot($('email').value); toast('If that account exists, a reset link is on its way.'); }) }, 'Forgot password'), h('p', {}, 'New here? You need an invite link from the cookbook’s owner.'));
+  const { email } = state.methods;
+  page('Sign in', googleButton(), email && h('form', { onsubmit: guard(async () => { await store.signIn($('email').value, $('pw').value); const j = mem.get('invite'); await reload(j ? `#/join/${j}` : '#/'); }) }, field('email', 'Email', { type: 'email', autocomplete: 'username' }), field('pw', 'Password', { type: 'password', autocomplete: 'current-password' }), h('button', { class: 'btn', type: 'submit' }, 'Sign in')),
+    email && h('button', { class: 'quiet', onclick: guard(async () => { if (!$('email').value) throw new Error('Type your email first.'); await store.forgot($('email').value); toast('If that account exists, a reset link is on its way.'); }) }, 'Forgot password'), h('p', {}, 'New here? You need an invite link from the cookbook’s owner.'));
 }
 function join(token) {
   mem.set('invite', token);
   if (state.me) { mem.set('invite', null); return page('You’re already in', h('a', { class: 'btn', href: '#/' }, 'Open the cookbook')); }
   const finish = async () => { await store.redeem(token, $('name').value); mem.set('invite', null); await reload('#/'); toast('Welcome to the cookbook.'); };
-  page('Join the cookbook', h('p', {}, 'You’ll be able to add recipes, keep notes and track what you’ve cooked.'), h('form', { onsubmit: guard(async () => {
+  const { google, email } = state.methods, known = state.user?.user_metadata?.full_name || '';
+  page('Join the cookbook', h('p', {}, 'You’ll be able to add recipes, keep notes and track what you’ve cooked.'), !state.user && googleButton(), !state.user && google && email && h('p', {}, 'Or join with an email and password:'), (state.user || email) && h('form', { onsubmit: guard(async () => {
     if (!state.user) { const session = await store.signUp($('email').value, $('pw').value); if (!session) { page('Check your email', h('p', {}, 'Open the link we sent, sign in, and you’ll come straight back to this invite.')); return; } state.user = session.user; }
-    await finish(); }) }, field('name', 'Your name', { maxLength: 60, autocomplete: 'given-name' }), !state.user && [field('email', 'Email', { type: 'email', autocomplete: 'username' }), field('pw', 'Choose a password', { type: 'password', minLength: 8, autocomplete: 'new-password' })], h('button', { class: 'btn', type: 'submit' }, 'Join')), !state.user && h('p', {}, 'Already have an account? ', h('a', { href: '#/signin' }, 'Sign in')));
+    await finish(); }) }, field('name', 'Your name', { maxLength: 60, autocomplete: 'given-name', value: known.slice(0, 60) }), !state.user && [field('email', 'Email', { type: 'email', autocomplete: 'username' }), field('pw', 'Choose a password', { type: 'password', minLength: 8, autocomplete: 'new-password' })], h('button', { class: 'btn', type: 'submit' }, 'Join')), !state.user && h('p', {}, 'Already have an account? ', h('a', { href: '#/signin' }, 'Sign in')));
 }
 function people() {
   const out = h('div', {});
@@ -190,5 +193,12 @@ function render() {
 }
 store.db?.auth.onAuthStateChange(e => { if (e === 'PASSWORD_RECOVERY') { recovering = true; newPassword(); } if (e === 'USER_UPDATED') recovering = false; });
 try { sessionStorage.removeItem('retried'); } catch { /* storage off */ }
-try { await store.load(); chrome(); render(); } catch (e) { chrome(); page('The cookbook won’t open', h('p', {}, 'Check your connection and try again.'), h('button', { class: 'btn', onclick: () => location.reload() }, 'Try again')); console.error(e); }
+// Google sends people back to the home page: report a failed sign-in, or carry on with their invite.
+function returned() {
+  const failed = /[?#&]error(_code|_description)?=/.test(location.search + location.hash), invite = mem.get('invite');
+  if (failed) window.history.replaceState(null, '', location.pathname + (invite ? `#/join/${invite}` : '#/signin'));
+  else if (state.user && !state.me && invite && !location.hash.slice(1)) window.history.replaceState(null, '', `#/join/${invite}`);
+  return failed;
+}
+try { await store.load(); const failed = live && returned(); chrome(); render(); if (failed) toast('Sign-in didn’t finish. Please try again.'); } catch (e) { chrome(); page('The cookbook won’t open', h('p', {}, 'Check your connection and try again.'), h('button', { class: 'btn', onclick: () => location.reload() }, 'Try again')); console.error(e); }
 addEventListener('hashchange', render);

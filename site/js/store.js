@@ -46,12 +46,14 @@ function supaStore() {
   const ok = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
   const all = async (table, order) => { const out = []; for (let i = 0; ; i += 1000) { const d = ok(await db.from(table).select('*').order(order).range(i, i + 999)); out.push(...d); if (d.length < 1000) return out; } };
   const home = () => location.origin + location.pathname;
+  // Offer only the sign-in methods switched on in Supabase; fall back to email if that can't be read.
+  const methods = fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY }, signal: AbortSignal.timeout(6000) }).then(r => r.json()).then(s => ({ google: !!s.external.google, email: !!s.external.email })).catch(() => ({ google: false, email: true }));
   return {
     db,
     async load() {
       const { data: { session } } = await db.auth.getSession();
       state.user = session?.user || null; state.me = null; state.entries = []; state.members = []; state.favorites = new Set();
-      state.recipes = await all('recipes', 'id');
+      [state.recipes, state.methods] = await Promise.all([all('recipes', 'id'), methods]);
       if (!state.user) return;
       state.members = await all('members', 'created_at'); state.me = state.members.find(m => m.user_id === state.user.id) || null;
       if (state.me) { state.entries = await all('entries', 'id'); state.favorites = new Set((await all('favorites', 'recipe_id')).map(f => f.recipe_id)); }
@@ -65,6 +67,7 @@ function supaStore() {
     async importLink(url) { const { data, error } = await db.functions.invoke('import-recipe', { body: { url } }); if (error) throw new Error('The importer isn’t answering. Try pasting the text instead.'); if (data.error) throw new Error(data.error); return data.recipe; },
     async signIn(email, password) { ok(await db.auth.signInWithPassword({ email, password })); },
     async signUp(email, password) { return ok(await db.auth.signUp({ email, password, options: { emailRedirectTo: home() } })).session; },
+    async google() { ok(await db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: home(), queryParams: { prompt: 'select_account' } } })); },
     async signOut() { ok(await db.auth.signOut()); },
     async forgot(email) { ok(await db.auth.resetPasswordForEmail(email, { redirectTo: home() })); },
     async setPassword(password) { ok(await db.auth.updateUser({ password })); },
