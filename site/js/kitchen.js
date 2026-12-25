@@ -77,7 +77,8 @@ export function yieldText(r, scale = 1) {
   if (scale === 1) return `Makes ${r.makes}`;
   const text = r.makes.replace(/^(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\b/i, w => COUNTED[w.toLowerCase()]);
   const m = text.match(new RegExp(`^(about |around |roughly |up to )?${RANGE}(?=\\s|$)`, 'i'));
-  return m ? `Makes ${m[1] || ''}${measure(toNumber(m[2]), m[3] ? toNumber(m[3]) : null, null, scale)}${text.slice(m[0].length)}` : `Makes ${r.makes} × ${formatNumber(scale)}`;
+  // With a second number ("16 large or 20 small", "one 9 inch pie") only the multiple is safe to state.
+  return m && !/\d/.test(text.slice(m[0].length)) ? `Makes ${m[1] || ''}${measure(toNumber(m[2]), m[3] ? toNumber(m[3]) : null, null, scale)}${text.slice(m[0].length)}` : `Makes ${r.makes} × ${formatNumber(scale)}`;
 }
 // "2 dozen cookies" is something a recipe makes; "4", "4 servings" and "6 people" are not.
 export const isMakes = s => new RegExp(`^(?:about |around |roughly |up to )?(?:${RANGE}|an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\\s+(?!serv|people|persons?|portions?|guests?|adults?)[a-z]`, 'i').test(s.trim());

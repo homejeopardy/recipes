@@ -66,7 +66,7 @@ test('steps show amounts beside ingredients', () => {
 test('serves and makes', () => {
   const y = (makes, scale) => k.yieldText({ makes, servings: null }, scale);
   eq(y('2 dozen'), 'Makes 2 dozen'); eq(y('2 dozen', 2), 'Makes 4 dozen'); eq(y('1 dozen', .5), 'Makes ½ dozen'); eq(y('a dozen rolls', 3), 'Makes 3 dozen rolls');
-  eq(y('1½ dozen', 2), 'Makes 3 dozen'); eq(y('2-3 dozen', 2), 'Makes 4–6 dozen'); eq(y('about 24 cookies', .5), 'Makes about 12 cookies'); eq(y('one 9 inch pie', 2), 'Makes 2 9 inch pie');
+  eq(y('1½ dozen', 2), 'Makes 3 dozen'); eq(y('2-3 dozen', 2), 'Makes 4–6 dozen'); eq(y('about 24 cookies', .5), 'Makes about 12 cookies'); eq(y('one 9 inch pie', 2), 'Makes one 9 inch pie × 2'); eq(y('16 XL or 20 medium cookies', 2), 'Makes 16 XL or 20 medium cookies × 2');
   eq(k.yieldText({ makes: '', servings: 4 }, 2), 'Serves 8'); eq(k.yieldText({ servings: null }), '');
   const p = l => { const r = k.parsePasted(`X\n${l}\nIngredients\n1 egg`); return `${r.servings}|${r.makes}`; };
   eq(p('Makes 2 dozen cookies'), 'null|2 dozen cookies'); eq(p('Yield: 24 rolls'), 'null|24 rolls'); eq(p('Serves 4'), '4|'); eq(p('Yield: 6 servings'), '6|'); eq(p('Makes 4'), '4|');
