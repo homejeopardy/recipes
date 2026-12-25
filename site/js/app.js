@@ -59,7 +59,9 @@ const line = (i, s) => { const a = K.amount(i, s, units()); return [a && h('b', 
 const lineText = (i, s) => `${K.amount(i, s, units())} ${i.name}`.trim();
 function stepText(r, n, scale) {
   const text = K.convertStep(r.steps[n], scale, units()), ings = parsed(r), out = []; let at = 0;
-  for (const t of K.findTimes(text)) {
+  const amounts = K.stepAmounts(r.steps, n, text, ings, scale, units()).map(a => ({ index: a.at, much: a.text }));
+  for (const t of [...K.findTimes(text), ...amounts].sort((a, b) => a.index - b.index)) {
+    if (t.much) { out.push(text.slice(at, t.index), ' ', h('span', { class: 'much' }, `(${t.much.length < 18 ? t.much.replaceAll(' ', '\u00a0') : t.much})`)); at = t.index; continue; }
     const name = K.timerName(text, t, ings, r.title, n + 1);
     out.push(text.slice(at, t.index), h('button', { class: 'time-btn', 'aria-label': `Start timer: ${name}, ${t.text}`, title: `Start “${name}”`, onclick: () => { startTimer(name, t.seconds, r.slug); if (t.max || !document.body.classList.contains('cooking')) toast(`${name}: ${K.clock(t.seconds)}${t.max ? '. Check it then; it may need longer.' : ''}`); } }, t.text)); at = t.index + t.text.length;
   }

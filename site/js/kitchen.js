@@ -113,6 +113,58 @@ export function stepIngredients(step, ingredients) {
     (!h.strong && o.strong && h.hit.every(w => o.hit.includes(w)))))).map(h => h.i);
 }
 
+// Where each ingredient is named in a step. "tomato sauce" is not the tomatoes, so those are left alone.
+const MADE = new Set('mixture sauce paste powder stock broth batter dough'.split(' '));
+export function findIngredients(text, ingredients) {
+  const tokens = [...text.matchAll(/[a-zà-ÿ]+/gi)].map(m => ({ w: stem(m[0]), at: m.index, end: m.index + m[0].length }));
+  const joined = n => /^[\s-]+$/.test(text.slice(tokens[n - 1].end, tokens[n].at));
+  const spans = [];
+  for (const item of stepIngredients(text, ingredients)) {
+    const k = ingredientKeys(item.name), all = [...k.rest, k.head], strong = tokens.some(t => t.w === k.head);
+    tokens.forEach((t, n) => {
+      if (strong ? t.w !== k.head : !k.rest.includes(t.w)) return;
+      if (tokens[n + 1] && joined(n + 1) && (MADE.has(tokens[n + 1].w) || !strong && k.rest.includes(tokens[n + 1].w))) return;
+      let from = n; while (from > 0 && joined(from) && all.includes(tokens[from - 1].w)) from--;
+      spans.push({ index: tokens[from].at, end: t.end, items: [item] });
+    });
+  }
+  // On the same words the closest match wins ("olive oil" over "oil"); a true tie shows both.
+  const out = [];
+  for (const s of spans.sort((a, b) => (b.end - b.index) - (a.end - a.index))) {
+    const o = out.find(x => s.index < x.end && x.index < s.end);
+    if (!o) out.push(s); else if (o.index === s.index && o.end === s.end && !o.items.includes(s.items[0])) o.items.push(...s.items);
+  }
+  return out.sort((a, b) => a.index - b.index).map(s => ({ index: s.index, text: text.slice(s.index, s.end), items: s.items }));
+}
+
+const COUNT = /\b(cloves?|cans?|tins?|jars?|slices?|sprigs?|handfuls?|pinch(?:es)?|bunch(?:es)?|bulbs?|thumbs?|sticks?|pieces?|heads?|stalks?|fillets?|packets?)\b/i;
+const STATED = new RegExp(`${NUM}\\s*(?:(?:${UNIT})\\b\\.?\\s*)?(?:of\\s+)?(?:the\\s+)?(?:(?!min|hour|hr|sec|day|°|degree)[a-z]+\\s+)?$`, 'i');
+const SPLIT = /\b(?:half|third|quarter|some|most|remaining|reserved|rest(?=\s+of))\b(?:\s+(?:of|the))*\s+$/i;
+const DASH = /\b(?:splash|drizzle|dash|drop|knob|sprinkle|sprinkling|little|bit|extra|more)\b(?:\s+(?:of|more|the))*\s+$/i;
+const POURED = new Set('salt pepper sugar butter flour cheese parmesan'.split(' '));
+const plural = (w, many) => { const one = w.replace(/(ch)es$/, '$1').replace(/s$/, ''); return many ? one + (/ch$/.test(one) ? 'es' : 's') : one; };
+// The amounts to show after ingredients in step n: [{ at, text }], first mention only.
+export function stepAmounts(steps, n, text, ingredients, scale = 1, system = 'written') {
+  const seen = new Set(), out = [];
+  for (const f of findIngredients(text, ingredients)) {
+    const before = text.slice(0, f.index), items = f.items.filter(i => i.lo != null && !seen.has(i));
+    f.items.forEach(i => seen.add(i));
+    if (!items.length || STATED.test(before) || DASH.test(before)) continue;
+    const told = items.map(i => {
+      const core = i.name.replace(/\([^)]*\)/g, ' ').split(',')[0].trim().replace(/\s+/g, ' '), a = amount(i, scale, system);
+      if (items.length > 1) return `${a} ${core}`;
+      if (i.unit) return a;
+      const size = i.name.match(/^\(([^)]*)\)/), count = i.name.match(COUNT);
+      if (count) return `${a} ${plural(count[0], (i.hi ?? i.lo) * scale > 1.01)}${size ? `, ${size[1]}` : ''}`;
+      return words(f.text).includes(ingredientKeys(i.name).head) ? a : `${a} ${core.split(' ').filter(w => !words(f.text).includes(stem(w))).join(' ')}`;
+    }).join(' + ');
+    // One total is listed, so say so when it is split up or likely to be added more than once.
+    const shared = items.some(i => (i.unit?.kind === 'vol' || POURED.has(ingredientKeys(i.name).head)) && steps.filter(x => stepIngredients(x, ingredients).includes(i)).length > 1);
+    out.push({ at: f.index + f.text.length, text: told + (shared || SPLIT.test(before) ? ' in all' : '') });
+  }
+  return out;
+}
+
 const TU = 'hours?|hrs?|h|minutes?|mins?|seconds?|secs?|days?';
 const TIME = new RegExp(`(?<![\\d./])${RANGE}(?:\\s*|-)(${TU})\\b(?:\\s*(?:-|–|to)\\s*(${NUM})\\s*(${TU})\\b)?(?:\\s*(?:and\\s+)?(\\d+)\\s*(minutes?|mins?|seconds?|secs?)\\b)?`, 'gi');
 const secs = u => /^h/i.test(u) ? 3600 : /^m/i.test(u) ? 60 : /^s/i.test(u) ? 1 : 86400;

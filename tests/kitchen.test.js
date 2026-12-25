@@ -42,6 +42,27 @@ test('look-alike ingredients stay apart', () => {
   eq(f('Mix in the salt.', ['1 tsp salt', '1 tsp flaky salt']), 'salt');
   eq(name('Add everything else and simmer for 8 minutes.', [], 'Tomato soup'), 'Simmer tomato soup');
 });
+test('ingredients are found where a step names them', () => {
+  const f = (s, l) => k.findIngredients(s, l.map(k.parseIngredient)).map(x => `${x.text}=${x.items.map(i => i.name).join('+')}`).join('|');
+  const oils = ['2 tbsp olive oil', '1 tsp sesame oil', '300 g flour', '2 large eggs, beaten'];
+  eq(f('Mix the flour and olive oil, then add the eggs.', oils), 'flour=flour|olive oil=olive oil|eggs=large eggs, beaten');
+  eq(f('Stir the olive oil into the sesame oil.', oils), 'olive oil=olive oil|sesame oil=sesame oil');
+  eq(f('Add the oil.', oils), 'oil=olive oil+sesame oil');
+  eq(f('Pour in the flour mixture.', oils), ''); eq(f('Simmer the tomato sauce.', ['400 g tomatoes']), '');
+  eq(f('Whisk the egg. Rest the egg.', oils), 'egg=large eggs, beaten|egg=large eggs, beaten');
+  eq(f('Fry the bacon.', oils), ''); eq(f('Add the coconut milk.', ['400 ml coconut milk']), 'coconut milk=coconut milk');
+  const step = 'Mix the flour.', hit = k.findIngredients(step, [k.parseIngredient('300 g flour')])[0]; eq(step.slice(hit.index, hit.index + hit.text.length), 'flour');
+});
+test('steps show amounts beside ingredients', () => {
+  const f = (steps, l, n = 0, sc = 1, sys) => { const t = k.convertStep(steps[n], sc, sys); return k.stepAmounts(steps, n, t, l.map(k.parseIngredient), sc, sys).map(a => a.text).join('|'); };
+  eq(f(['Mix the flour and eggs. Rest the flour.'], ['300 g flour', '2 large eggs, beaten']), '300 g|2');
+  eq(f(['Mix the flour and eggs.'], ['300 g flour', '2 large eggs'], 0, 2), '600 g|4'); eq(f(['Mix the flour.'], ['1 cup flour'], 0, 1, 'metric'), '235 ml');
+  eq(f(['Mix 300 g flour with 2 tbsp of the olive oil.'], ['300 g flour', '4 tbsp olive oil']), '');
+  eq(f(['Add half the salt.', 'Add the remaining salt.'], ['2 tsp salt'], 1), '2 tsp in all'); eq(f(['Heat the oil.', 'Drizzle with oil.'], ['4 tbsp olive oil']), '4 tbsp in all');
+  eq(f(['Add the garlic.'], ['4 garlic cloves, sliced']), '4 cloves'); eq(f(['Fry the chickpeas.'], ['1 (15 oz) can chickpeas']), '1 can, 15 oz'); eq(f(['Add the garlic.'], ['1 garlic bulb'], 0, 2), '2 bulbs'); eq(f(['Add the salt.'], ['2 pinches salt'], 0, .5), '1 pinch');
+  eq(f(['Rub the chicken.'], ['8 chicken thighs, skin on']), '8 thighs'); eq(f(['Rest the chicken.'], ['8 chicken thighs']), '8 thighs'); eq(f(['Add a splash of water.'], ['700 ml water']), ''); eq(f(['Season with salt.'], ['Salt, to taste']), '');
+  eq(f(['Rest for 20 minutes. Add the butter.'], ['50 g butter']), '50 g');
+});
 test('pasted text', () => {
   const r = k.parsePasted('Toast\nServes 2\nTotal time: 5 minutes\nIngredients\n- 2 slices bread\nFor the top:\n1 tbsp butter\nMethod\n1. Toast it.\n2. Butter it.');
   eq(r.title, 'Toast'); eq(r.servings, 2); eq(r.minutes, 5); assert.deepEqual(r.ingredients, ['2 slices bread', '# For the top', '1 tbsp butter']); assert.deepEqual(r.steps, ['Toast it.', 'Butter it.']);
