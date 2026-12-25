@@ -1,5 +1,5 @@
 // Runs the real migration in an in-memory Postgres with stand-ins for Supabase's auth and storage.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 const A = '00000000-0000-0000-0000-00000000000a', B = A.replace(/a$/, 'b'), C = A.replace(/a$/, 'c');
 const db = new PGlite();
@@ -10,7 +10,8 @@ await db.exec(`create role anon; create role authenticated; create schema auth; 
  create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
  create table storage.objects(bucket_id text,name text); alter table storage.objects enable row level security; grant insert on storage.objects to authenticated;
  create function storage.foldername(n text) returns text[] language sql as $$ select string_to_array(n,'/') $$;`);
-await db.exec(readFileSync(new URL('../supabase/migrations/20261224000000_cookbook.sql', import.meta.url), 'utf8'));
+const dir = new URL('../supabase/migrations/', import.meta.url);
+for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(f, dir), 'utf8'));
 const as = (uid, sql) => db.transaction(async t => { await t.exec(`set local role ${uid ? 'authenticated' : 'anon'}; set local app.uid = '${uid || ''}'`); return (await t.query(sql)); });
 const no = p => assert.rejects(p);
 const add = s => `insert into recipes(slug,title) values('${s}','T') returning id`;
@@ -28,6 +29,7 @@ test('access rules', async () => {
   await no(as(B, `update members set role='owner'`)); assert.equal((await as(B, `delete from members returning *`)).rows.length, 0);
   const id = (await as(A, add('soup'))).rows[0].id;
   assert.equal((await as(null, `select * from recipes`)).rows.length, 1);
+  assert.equal((await as(A, `update recipes set makes='2 dozen' returning makes`)).rows[0].makes, '2 dozen'); await no(as(A, `update recipes set makes='${'x'.repeat(61)}'`));
   assert.equal((await as(B, `update recipes set title='New', created_by='${B}' returning created_by`)).rows[0].created_by, A);
   assert.equal((await as(C, `update recipes set title='Bad' returning *`)).rows.length, 0);
   assert.equal((await as(B, `delete from recipes returning *`)).rows.length, 0);

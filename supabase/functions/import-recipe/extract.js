@@ -30,12 +30,14 @@ export function extractRecipe(html, url) {
     if (r) break;
   }
   if (!r) return null;
-  const img = list(r.image)[0], y = list(r.recipeYield).map(String).join(' ').match(/\d+/);
+  const img = list(r.image)[0], yields = list(r.recipeYield).map(y => clean(String(y)).replace(/^(?:makes|yields?)\s*:?\s*/i, ''));
+  // "2 dozen" or "24 cookies" is what it makes, not how many people it serves.
+  const makes = yields.find(y => y.length <= 60 && /^(?:about |around )?\d[\d\s./½¼¾⅓⅔–-]*(?:to \d+\s*)?(?!serv|people|person|portion|guest|adult)[a-z]/i.test(y)) || '', y = !makes && yields.join(' ').match(/\d+/);
   let image = ''; try { const u = new URL(typeof img === 'string' ? img : img?.url ?? '', url); if (/^https?:$/.test(u.protocol) && (typeof img === 'string' || img?.url)) image = u.href; } catch { /* no image */ }
   const tags = [...list(r.recipeCategory), ...list(r.recipeCuisine)].flatMap(t => String(t).split(',')).map(clean).filter(t => t && t.length < 25);
   return {
     title: clean(r.name).slice(0, 200), description: clean(r.description).slice(0, 600), image_url: image, source_url: url,
-    servings: y ? +y[0] : null, minutes: minutes(r.totalTime) ?? ((minutes(r.prepTime) || 0) + (minutes(r.cookTime) || 0) || null),
+    servings: y ? +y[0] : null, makes, minutes: minutes(r.totalTime) ?? ((minutes(r.prepTime) || 0) + (minutes(r.cookTime) || 0) || null),
     tags: [...new Set(tags)].slice(0, 6), ingredients: list(r.recipeIngredient ?? r.ingredients).map(clean).filter(Boolean), steps: steps(r.recipeInstructions),
   };
 }

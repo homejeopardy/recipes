@@ -1,4 +1,4 @@
-const r = (title, description, tags, servings, minutes, ingredients, steps) => ({ title, description, tags, servings, minutes, image_url: '', source_url: '', ingredients: ingredients.split('\n'), steps: steps.split('\n') });
+const r = (title, description, tags, servings, minutes, ingredients, steps) => ({ title, description, tags, servings: +servings || null, makes: +servings ? '' : servings, minutes, image_url: '', source_url: '', ingredients: ingredients.split('\n'), steps: steps.split('\n') });
 export const SAMPLES = [
 r('Roasted tomato soup', 'Deep, sweet and barely any work: the oven does most of it.', ['Soup', 'Lunch', 'Vegetarian'], 4, 55,
 `1 kg ripe tomatoes, halved
@@ -41,7 +41,7 @@ Cover and chill the dough for 12 hours, or up to 2 days.
 Pour 2 tbsp of the olive oil into a 9 x 13 inch tin. Tip in the dough, turn it over once, and let it rise for 2 to 3 hours until puffy.
 Heat the oven to 220°C (425°F). Drizzle over the remaining oil, press your fingers right to the bottom all over, then scatter with rosemary and flaky salt.
 Bake for 25 minutes until deep gold. Cool the focaccia on a rack for 10 minutes before cutting.`),
-r('Brown butter chocolate cookies', 'Crisp edge, soft middle, big puddles of chocolate.', ['Cookies', 'Dessert', 'Baking'], 16, 75,
+r('Brown butter chocolate cookies', 'Crisp edge, soft middle, big puddles of chocolate.', ['Cookies', 'Dessert', 'Baking'], '16 cookies', 75,
 `170 g unsalted butter
 200 g brown sugar
 75 g white sugar

@@ -70,6 +70,17 @@ export function parseIngredient(line) {
   if (!m || !m[4]) return { name: line };
   return { lo: toNumber(m[1]), hi: m[2] ? toNumber(m[2]) : null, unit: m[3] ? findUnit(m[3]) : null, name: m[4] };
 }
+const COUNTED = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12 };
+// "Serves 4" or "Makes 2 dozen", scaled with the recipe.
+export function yieldText(r, scale = 1) {
+  if (!r.makes) return r.servings ? `Serves ${formatNumber(r.servings * scale)}` : '';
+  if (scale === 1) return `Makes ${r.makes}`;
+  const text = r.makes.replace(/^(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\b/i, w => COUNTED[w.toLowerCase()]);
+  const m = text.match(new RegExp(`^(about |around |roughly |up to )?${RANGE}(?=\\s|$)`, 'i'));
+  return m ? `Makes ${m[1] || ''}${measure(toNumber(m[2]), m[3] ? toNumber(m[3]) : null, null, scale)}${text.slice(m[0].length)}` : `Makes ${r.makes} × ${formatNumber(scale)}`;
+}
+// "2 dozen cookies" is something a recipe makes; "4", "4 servings" and "6 people" are not.
+export const isMakes = s => new RegExp(`^(?:about |around |roughly |up to )?(?:${RANGE}|an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\\s+(?!serv|people|persons?|portions?|guests?|adults?)[a-z]`, 'i').test(s.trim());
 export const amount = (i, scale = 1, system = 'written') => i.lo == null ? '' : measure(i.lo, i.hi, i.unit, scale, system);
 
 const TEMP = /(\d{2,3})(?:\s*(?:-|–|to)\s*(\d{2,3}))?\s*(?:°\s*|degrees\s+)([CF])\b/gi;
@@ -218,13 +229,14 @@ export const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.tes
 
 export function parsePasted(text) {
   const lines = text.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
-  const r = { title: '', description: '', ingredients: [], steps: [], tags: [], servings: null, minutes: null };
+  const r = { title: '', description: '', ingredients: [], steps: [], tags: [], servings: null, makes: '', minutes: null };
   let mode = 'top';
   for (const l of lines) {
     const bare = l.replace(/^#+\s*/, '').replace(/[:*]/g, '').trim();
     if (/^ingredients( list)?$/i.test(bare)) { mode = 'ing'; continue; }
     if (/^(method|steps|directions|instructions|preparation|how to make( it)?)$/i.test(bare)) { mode = 'steps'; continue; }
     if (/^(notes?|nutrition|tips)$/i.test(bare)) { mode = 'skip'; continue; }
+    const y = mode !== 'steps' && l.match(/^(?:makes|yields?)\s*:?\s*(.+?)\.?$/i); if (y && y[1].length <= 60 && isMakes(y[1])) { r.makes = y[1]; continue; }
     const s = l.match(/^(?:serves|servings|makes|yield)\D{0,4}(\d+)/i); if (s) { r.servings = +s[1]; continue; }
     const t = mode === 'top' && l.match(/^(?:total |cook |prep )?time\s*:?\s*(.+)/i);
     if (t) { const f = findTimes(t[1])[0]; if (f && (!r.minutes || /^total/i.test(l))) r.minutes = Math.round(f.seconds / 60); continue; }

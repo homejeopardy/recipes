@@ -63,6 +63,16 @@ test('steps show amounts beside ingredients', () => {
   eq(f(['Rub the chicken.'], ['8 chicken thighs, skin on']), '8 thighs'); eq(f(['Rest the chicken.'], ['8 chicken thighs']), '8 thighs'); eq(f(['Add a splash of water.'], ['700 ml water']), ''); eq(f(['Season with salt.'], ['Salt, to taste']), '');
   eq(f(['Rest for 20 minutes. Add the butter.'], ['50 g butter']), '50 g');
 });
+test('serves and makes', () => {
+  const y = (makes, scale) => k.yieldText({ makes, servings: null }, scale);
+  eq(y('2 dozen'), 'Makes 2 dozen'); eq(y('2 dozen', 2), 'Makes 4 dozen'); eq(y('1 dozen', .5), 'Makes ½ dozen'); eq(y('a dozen rolls', 3), 'Makes 3 dozen rolls');
+  eq(y('1½ dozen', 2), 'Makes 3 dozen'); eq(y('2-3 dozen', 2), 'Makes 4–6 dozen'); eq(y('about 24 cookies', .5), 'Makes about 12 cookies'); eq(y('one 9 inch pie', 2), 'Makes 2 9 inch pie');
+  eq(k.yieldText({ makes: '', servings: 4 }, 2), 'Serves 8'); eq(k.yieldText({ servings: null }), '');
+  const p = l => { const r = k.parsePasted(`X\n${l}\nIngredients\n1 egg`); return `${r.servings}|${r.makes}`; };
+  eq(p('Makes 2 dozen cookies'), 'null|2 dozen cookies'); eq(p('Yield: 24 rolls'), 'null|24 rolls'); eq(p('Serves 4'), '4|'); eq(p('Yield: 6 servings'), '6|'); eq(p('Makes 4'), '4|');
+  const x = q => { const r = extractRecipe(`<script type="application/ld+json">${JSON.stringify({ '@type': 'Recipe', name: 'X', recipeYield: q })}</script>`, 'https://x.com'); return `${r.servings}|${r.makes}`; };
+  eq(x('2 dozen'), 'null|2 dozen'); eq(x(['24', '24 cookies']), 'null|24 cookies'); eq(x(['4', '4 servings']), '4|'); eq(x('Serves 6'), '6|'); eq(x(8), '8|'); eq(x('4-6 people'), '4|');
+});
 test('pasted text', () => {
   const r = k.parsePasted('Toast\nServes 2\nTotal time: 5 minutes\nIngredients\n- 2 slices bread\nFor the top:\n1 tbsp butter\nMethod\n1. Toast it.\n2. Butter it.');
   eq(r.title, 'Toast'); eq(r.servings, 2); eq(r.minutes, 5); assert.deepEqual(r.ingredients, ['2 slices bread', '# For the top', '1 tbsp butter']); assert.deepEqual(r.steps, ['Toast it.', 'Butter it.']);

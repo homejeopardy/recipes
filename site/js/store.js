@@ -5,8 +5,8 @@ export const live = !!(SUPABASE_URL && SUPABASE_KEY);
 export const state = { recipes: [], entries: [], favorites: new Set(), members: [], user: null, me: null };
 export const canEdit = () => !!state.me;
 export const isOwner = () => state.me?.role === 'owner';
-const FIELDS = ['title', 'description', 'tags', 'servings', 'minutes', 'image_url', 'source_url', 'ingredients', 'steps'];
-const pick = r => Object.fromEntries(FIELDS.map(f => [f, r[f]]));
+const FIELDS = ['title', 'description', 'tags', 'servings', 'makes', 'minutes', 'image_url', 'source_url', 'ingredients', 'steps'];
+const pick = r => Object.fromEntries(FIELDS.map(f => [f, r[f] ?? (f === 'makes' ? '' : r[f])]));
 const freshSlug = t => { const b = slugify(t); let s = b, n = 2; while (state.recipes.some(r => r.slug === s)) s = `${b}-${n++}`; return s; };
 const put = (list, x) => { const i = list.findIndex(y => y.id === x.id); i < 0 ? list.push(x) : list[i] = x; return x; };
 
