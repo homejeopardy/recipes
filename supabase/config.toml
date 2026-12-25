@@ -8,5 +8,7 @@ site_url = "https://homejeopardy.github.io/recipes/"
 additional_redirect_urls = ["https://homejeopardy.github.io/recipes/"]
 
 [auth.email]
-# Members join by invite, so sign-up doesn't wait for a confirmation email.
+# Google is the only way in. Before switching email back on, turn confirmations on too:
+# otherwise someone could register another person's address first and share their account.
+enable_signup = false
 enable_confirmations = false
