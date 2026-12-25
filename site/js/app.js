@@ -23,7 +23,7 @@ const heart = r => canEdit() && h('button', { class: 'heart', 'aria-pressed': St
 function chrome() {
   $('top').replaceChildren(h('div', { class: 'wrap bar-top' }, h('a', { href: '#/', class: 'brand' }, SITE_NAME), h('nav', { 'aria-label': 'Main' },
     canEdit() && h('a', { href: '#/new', class: 'btn' }, 'Add a recipe'), live && (state.user ? h('a', { href: '#/people' }, state.me ? 'People' : 'Account') : h('a', { href: '#/signin' }, 'Sign in')))));
-  $('foot').replaceChildren(h('div', { class: 'wrap' }, h('b', {}, SITE_NAME), h('span', {}, live ? TAGLINE : 'Preview with sample recipes. Changes are saved only in this browser.')));
+  $('foot').replaceChildren(h('div', { class: 'wrap' }, h('b', {}, SITE_NAME), h('span', {}, live ? TAGLINE : 'Preview with sample recipes. Changes are saved only in this browser.'), h('a', { href: 'privacy.html' }, 'Privacy')));
 }
 
 /* ---------- browse ---------- */
